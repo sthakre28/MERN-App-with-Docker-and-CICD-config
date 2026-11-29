@@ -1,6 +1,7 @@
 
 name: MERN Application CI
 
+
 on:
   push:
     branches: [main]
@@ -9,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  packages: write
 
 jobs:
   build:
@@ -49,8 +51,32 @@ jobs:
       - name: Validate Docker Compose
         run: docker compose -f compose.yaml -f compose.ci.yaml config -q
 
-      - name: Build backend Docker image
-        run: docker build -t employee-backend:ci ./backend
 
-      - name: Build frontend Docker image
-        run: docker build -t employee-frontend:ci ./frontend
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to GitHub Container Registry
+        if: github.event_name == 'push'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push backend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          push: ${{ github.event_name == 'push' }}
+          tags: |
+            ghcr.io/sthakre28/mern-app-with-docker-and-cicd-config/backend:latest
+            ghcr.io/sthakre28/mern-app-with-docker-and-cicd-config/backend:${{ github.sha }}
+
+      - name: Build and push frontend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          push: ${{ github.event_name == 'push' }}
+          tags: |
+            ghcr.io/sthakre28/mern-app-with-docker-and-cicd-config/frontend:latest
+            ghcr.io/sthakre28/mern-app-with-docker-and-cicd-config/frontend:${{ github.sha }}
